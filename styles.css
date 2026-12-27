@@ -2703,6 +2703,25 @@
   color: #6b747c;
 }
 
+.moodboard-grid .board-export-panel__sizes--wide .board-export-panel__size-button {
+  flex: 1 1 auto;
+}
+
+.moodboard-grid .board-export-panel__size-button[hidden] {
+  display: none;
+}
+
+.moodboard-grid .board-export-panel__grain {
+  display: grid;
+  grid-template-columns: 130px 36px;
+  gap: 6px;
+  align-items: center;
+}
+
+.moodboard-grid .board-export-panel__grain .board-export-panel__value {
+  text-align: right;
+}
+
 /* Sliders ----------------------------------------------------------- */
 .moodboard-grid .board-layout-panel__slider,
 .moodboard-grid .board-tile-zoom__slider {

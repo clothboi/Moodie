@@ -1,3 +1,4 @@
+import { drawPalette, sampleTile } from './palette.js';
 import {
   detectMobileMode,
   getMobileViewportTransform,
@@ -275,6 +276,7 @@ function createMoodboardGrid(container, initialOptions = {}) {
   const GRID_WIDTH = GRID_SPEC.maxColumns * GRID_SPEC.columnPx;
   const persistedBoardState = loadBoardState();
   const exportImageCache = new Map();
+  const paletteSampleCache = new Map();
   let exportPreviewRequestId = 0;
 
   const state = {
@@ -293,6 +295,9 @@ function createMoodboardGrid(container, initialOptions = {}) {
     isExportPanelOpen: false,
     exportFormat: 'json',
     exportPdfRoundedCorners: true,
+    exportPaletteStyle: 'blur',
+    exportPaletteAttached: false,
+    exportGrain: 50,
     exportTargetEdge: EXPORT_MAX_EDGE,
     exportIncludeBackground: true,
     exportBackgroundHex: persistedBoardState.layout.exportBackgroundHex,
@@ -2726,6 +2731,118 @@ function createMoodboardGrid(container, initialOptions = {}) {
     return unionBounds(getClusterBounds(items), getAnnotationsBounds());
   }
 
+  // Board area to export, made taller when a palette is attached underneath.
+  function getExportOutputBounds() {
+    const bounds = getExportContentBounds();
+
+    if (!bounds || !state.exportPaletteAttached || !state.items.length) {
+      return bounds;
+    }
+
+    const gap = Math.max(getGapPx(), bounds.width * 0.015);
+    const height = bounds.width * (state.exportPaletteStyle === 'bar' ? 0.17 : 0.18);
+
+    return {
+      ...bounds,
+      height: bounds.height + gap + height,
+      palette: { top: bounds.height + gap, width: bounds.width, height },
+    };
+  }
+
+  async function getPaletteTiles(items = state.items) {
+    const bounds = getClusterBounds(items);
+
+    if (!bounds) {
+      return [];
+    }
+
+    const usedKeys = new Set();
+    const tiles = await Promise.all(
+      items.map(async (item) => {
+        const frame = getTileFrame(item);
+        const geometry = getCropGeometry(item, frame);
+        const crop = {
+          x: -geometry.left / geometry.width,
+          y: -geometry.top / geometry.height,
+          width: frame.width / geometry.width,
+          height: frame.height / geometry.height,
+        };
+        const key = `${item.id}|${Object.values(crop).map((value) => value.toFixed(3)).join()}`;
+        usedKeys.add(key);
+
+        if (!paletteSampleCache.has(key)) {
+          paletteSampleCache.set(key, sampleTile(await loadImageForExport(item.src), crop));
+        }
+
+        return {
+          ...paletteSampleCache.get(key),
+          x: (frame.left - bounds.left) / bounds.width,
+          y: (frame.top - bounds.top) / bounds.height,
+          width: frame.width / bounds.width,
+          height: frame.height / bounds.height,
+        };
+      }),
+    );
+
+    for (const key of paletteSampleCache.keys()) {
+      if (!usedKeys.has(key)) paletteSampleCache.delete(key);
+    }
+
+    return tiles;
+  }
+
+  function getPaletteLook() {
+    const { red, green, blue } = parseHexColor(state.exportBackgroundHex);
+    const isLight = 0.2126 * red + 0.7152 * green + 0.0722 * blue > 148;
+
+    return {
+      style: state.exportPaletteStyle,
+      grain: state.exportGrain / 100,
+      ink: isLight ? '#16191C' : '#E7EBEE',
+      font: window.getComputedStyle(refs.root).fontFamily,
+    };
+  }
+
+  // Specks stay the same size relative to the picture at every export size.
+  function getGrainScale(outputWidth) {
+    return Math.max(1, Math.round(outputWidth / 1400));
+  }
+
+  function getPaletteExportSize(targetEdge = state.exportTargetEdge) {
+    return { width: targetEdge, height: Math.round(targetEdge * (state.exportPaletteStyle === 'bar' ? 0.29 : 2 / 3)) };
+  }
+
+  async function createPaletteCanvas({ targetEdge = state.exportTargetEdge, grainScale } = {}) {
+    const { width, height } = getPaletteExportSize(targetEdge);
+    const isBar = state.exportPaletteStyle === 'bar';
+    const margin = isBar ? width * 0.03 : 0;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+
+    if (isBar) {
+      paintExportBackground(context, {
+        width,
+        height,
+        includeBackground: state.exportIncludeBackground,
+        backgroundHex: state.exportBackgroundHex,
+        fallbackHex: DEFAULT_EXPORT_BACKGROUND_HEX,
+      });
+    }
+
+    drawPalette(context, {
+      ...getPaletteLook(),
+      x: margin,
+      y: margin,
+      width: width - margin * 2,
+      height: height - margin * 2,
+      tiles: await getPaletteTiles(),
+      grainScale: grainScale ?? getGrainScale(width),
+    });
+    return canvas;
+  }
+
   function wrapCanvasText(context, text, maxWidth) {
     const lines = [];
 
@@ -3020,6 +3137,7 @@ function createMoodboardGrid(container, initialOptions = {}) {
     targetEdge = state.exportTargetEdge,
     includeBackground = state.exportIncludeBackground,
     backgroundHex = state.exportBackgroundHex,
+    grainScale,
   } = {}) {
     if (!bounds || bounds.width <= 0 || bounds.height <= 0) {
       throw new Error('Nothing to export');
@@ -3086,6 +3204,20 @@ function createMoodboardGrid(container, initialOptions = {}) {
 
     drawAnnotationsToCanvas(context, bounds);
 
+    if (bounds.palette) {
+      drawPalette(context, {
+        ...getPaletteLook(),
+        x: 0,
+        y: bounds.palette.top,
+        width: bounds.palette.width,
+        height: bounds.palette.height,
+        tiles: await getPaletteTiles(items),
+        radius: getRadiusPx(),
+        pixelScale: metrics.scale,
+        grainScale: grainScale ?? getGrainScale(canvas.width),
+      });
+    }
+
     context.setTransform(1, 0, 0, 1, 0, 0);
 
     return {
@@ -3100,7 +3232,7 @@ function createMoodboardGrid(container, initialOptions = {}) {
       return;
     }
 
-    const bounds = getExportContentBounds();
+    const bounds = getExportOutputBounds();
 
     if (!bounds) {
       exportPreviewRequestId += 1;
@@ -3112,7 +3244,23 @@ function createMoodboardGrid(container, initialOptions = {}) {
     refs.exportPreviewFrame.dataset.loading = 'true';
 
     try {
-      const { canvas } = await createExportRenderSurface(getExportSettings({ bounds }));
+      // Drawn near preview size, so the grain stays visible.
+      const previewScale = 2 * (window.devicePixelRatio || 1);
+      const previewWidth = Math.max(1, refs.exportPreviewFrame.clientWidth - 24);
+      const previewHeight = Math.max(1, refs.exportPreviewFrame.clientHeight - 24);
+      const fit = Math.min(previewWidth / bounds.width, previewHeight / bounds.height);
+      const canvas =
+        state.exportFormat === 'palette'
+          ? await createPaletteCanvas({ targetEdge: Math.round(previewWidth * previewScale), grainScale: 2 })
+          : (
+              await createExportRenderSurface(
+                getExportSettings({
+                  bounds,
+                  targetEdge: Math.round(Math.max(bounds.width, bounds.height) * fit * previewScale),
+                  grainScale: 2,
+                }),
+              )
+            ).canvas;
 
       if (requestId !== exportPreviewRequestId || !state.isExportPanelOpen) {
         return;
@@ -3151,18 +3299,24 @@ function createMoodboardGrid(container, initialOptions = {}) {
 
     positionFloatingPanel(refs.exportPanel);
 
-    const bounds = getExportContentBounds();
+    const bounds = getExportOutputBounds();
     const currentWidth = bounds ? Math.max(1, Math.round(bounds.width)) : 0;
     const currentHeight = bounds ? Math.max(1, Math.round(bounds.height)) : 0;
     const output = getExportOutputSize(bounds, state.exportTargetEdge);
     const isBoard = state.exportFormat === 'json';
+    const isPalette = state.exportFormat === 'palette';
+    const isBlurPalette = state.exportPaletteStyle === 'blur';
+    const paletteSize = getPaletteExportSize();
     const controlsDisabled = !bounds || !state.items.length || state.exportState.isExporting;
     const isPdf = state.exportFormat === 'pdf';
     const isZip = state.exportFormat === 'zip';
+    const canAttachPalette = isPdf || state.exportFormat === 'png';
     const imageCount = state.items.length;
 
     refs.exportOutputSize.textContent = isBoard
       ? 'Editable, reopen it in Moodie'
+      : isPalette
+      ? `${paletteSize.width} x ${paletteSize.height}px PNG`
       : bounds
       ? isZip
         ? `${imageCount} image${imageCount === 1 ? '' : 's'}`
@@ -3173,7 +3327,24 @@ function createMoodboardGrid(container, initialOptions = {}) {
     if (refs.exportOutputLabel) refs.exportOutputLabel.textContent = isBoard ? 'File' : isZip ? 'Images' : 'Size';
     if (refs.exportSizeRow) refs.exportSizeRow.hidden = false;
     if (refs.exportEdgeRow) refs.exportEdgeRow.hidden = isPdf || isZip || isBoard;
-    if (refs.exportBackgroundRow) refs.exportBackgroundRow.hidden = isZip || isBoard;
+    if (refs.exportBackgroundRow) refs.exportBackgroundRow.hidden = isZip || isBoard || (isPalette && isBlurPalette);
+    if (refs.exportPaletteRow) {
+      refs.exportPaletteRow.hidden = !isPalette && !canAttachPalette;
+      refs.exportPaletteLabel.textContent = isPalette ? 'Style' : 'Add palette';
+      refs.exportPaletteRow.querySelectorAll('[data-export-palette]').forEach((button) => {
+        const value = button.dataset.exportPalette;
+        const current = isPalette || state.exportPaletteAttached ? state.exportPaletteStyle : 'none';
+        button.hidden = isPalette && value === 'none';
+        button.disabled = controlsDisabled;
+        button.classList.toggle('board-export-panel__size-button--active', value === current);
+        button.setAttribute('aria-pressed', String(value === current));
+      });
+    }
+    if (refs.exportGrainRow) {
+      refs.exportGrainRow.hidden = !(isBlurPalette && (isPalette || (canAttachPalette && state.exportPaletteAttached)));
+      refs.exportGrain.value = String(state.exportGrain);
+      refs.exportGrainValue.textContent = `${state.exportGrain}%`;
+    }
     if (refs.exportPdfOptions) {
       refs.exportPdfOptions.hidden = !isPdf;
       refs.exportPdfOptions.querySelectorAll('[data-export-corners]').forEach((button) => {
@@ -3182,8 +3353,8 @@ function createMoodboardGrid(container, initialOptions = {}) {
         button.setAttribute('aria-pressed', String(selected));
       });
     }
-    if (refs.exportConfirm) refs.exportConfirm.textContent = isBoard ? 'Save board' : isZip ? 'Export images' : isPdf ? 'Export PDF' : 'Export PNG';
-    refs.exportPreviewFrame.dataset.transparent = String(!state.exportIncludeBackground);
+    if (refs.exportConfirm) refs.exportConfirm.textContent = isBoard ? 'Save board' : isPalette ? 'Export palette' : isZip ? 'Export images' : isPdf ? 'Export PDF' : 'Export PNG';
+    refs.exportPreviewFrame.dataset.transparent = String(!state.exportIncludeBackground && !(isPalette && isBlurPalette));
 
     refs.exportFormatOptions?.querySelectorAll('[data-export-format]').forEach((button) => {
       const selected = button.dataset.exportFormat === state.exportFormat;
@@ -5304,7 +5475,7 @@ function createMoodboardGrid(container, initialOptions = {}) {
       return;
     }
 
-    const bounds = getExportContentBounds();
+    const bounds = getExportOutputBounds();
 
     if (!bounds || bounds.width <= 0 || bounds.height <= 0) {
       setExportStatus('Nothing to export', 'error', { resetAfter: EXPORT_STATUS_DURATION_MS });
@@ -5362,7 +5533,7 @@ function createMoodboardGrid(container, initialOptions = {}) {
       return;
     }
 
-    const bounds = getExportContentBounds();
+    const bounds = getExportOutputBounds();
 
     if (!bounds || bounds.width <= 0 || bounds.height <= 0) {
       setExportStatus('Nothing to export', 'error', { resetAfter: EXPORT_STATUS_DURATION_MS });
@@ -5492,6 +5663,31 @@ function createMoodboardGrid(container, initialOptions = {}) {
         page.pushOperators(popGraphicsState());
       }
 
+      if (bounds.palette) {
+        const { top, width, height } = bounds.palette;
+        const pixelScale = 2000 / width;
+        const paletteCanvas = document.createElement('canvas');
+        paletteCanvas.width = Math.round(width * pixelScale);
+        paletteCanvas.height = Math.round(height * pixelScale);
+        drawPalette(paletteCanvas.getContext('2d'), {
+          ...getPaletteLook(),
+          x: 0,
+          y: 0,
+          width: paletteCanvas.width,
+          height: paletteCanvas.height,
+          tiles: await getPaletteTiles(),
+          radius: state.exportPdfRoundedCorners ? getRadiusPx() * pixelScale : 0,
+          grainScale: getGrainScale(paletteCanvas.width),
+        });
+        const paletteBytes = await (await canvasToPngBlob(paletteCanvas)).arrayBuffer();
+        page.drawImage(await pdfDoc.embedPng(paletteBytes), {
+          x: 0,
+          y: pageHeight - (top + height) * PX_TO_PT,
+          width: width * PX_TO_PT,
+          height: height * PX_TO_PT,
+        });
+      }
+
       const overlayBytes = await buildAnnotationOverlayPngBytes(bounds, 2);
 
       if (overlayBytes) {
@@ -5511,6 +5707,37 @@ function createMoodboardGrid(container, initialOptions = {}) {
           : 'PDF export failed. Remote images may block browser export.';
       setExportStatus(message, 'error', { resetAfter: EXPORT_STATUS_DURATION_MS });
     }
+  }
+
+  async function exportPaletteAsPng() {
+    if (!state.items.length || state.exportState.isExporting) {
+      return;
+    }
+
+    // Ask where to save first, while we still have the click's user activation.
+    const target = await pickSaveTarget(defaultBoardFileName('png').replace(/\.png$/, '-palette.png'), {
+      description: 'PNG image',
+      accept: { 'image/png': ['.png'] },
+    });
+
+    if (!target) {
+      return; // cancelled
+    }
+
+    setExportStatus('Exporting palette...', 'working', { isExporting: true });
+
+    try {
+      await writeSaveTarget(target, await canvasToPngBlob(await createPaletteCanvas()));
+      setExportStatus('Palette exported.', 'success', { resetAfter: EXPORT_STATUS_DURATION_MS });
+    } catch (error) {
+      setExportStatus(error?.message || 'Palette export failed.', 'error', { resetAfter: EXPORT_STATUS_DURATION_MS });
+    }
+  }
+
+  function canvasToPngBlob(canvas) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Browser blocked the export.'))), 'image/png');
+    });
   }
 
   async function exportImagesAsZip() {
@@ -6699,13 +6926,26 @@ function createMoodboardGrid(container, initialOptions = {}) {
             <canvas class="board-export-panel__preview-canvas" data-role="export-preview-canvas" hidden></canvas>
             <span class="board-export-panel__preview-message" data-role="export-preview-message">No images to preview.</span>
           </div>
-          <div class="board-export-panel__meta">
-            <span class="board-export-panel__label">Format</span>
-            <div class="board-export-panel__sizes" data-role="export-format-options">
+          <div class="board-export-panel__sizes board-export-panel__sizes--wide" data-role="export-format-options" role="group" aria-label="Format">
               <button type="button" class="board-export-panel__size-button" data-export-format="json">Board</button>
               <button type="button" class="board-export-panel__size-button" data-export-format="png">PNG</button>
               <button type="button" class="board-export-panel__size-button" data-export-format="pdf">PDF</button>
               <button type="button" class="board-export-panel__size-button" data-export-format="zip">Images</button>
+              <button type="button" class="board-export-panel__size-button" data-export-format="palette">Palette</button>
+          </div>
+          <div class="board-export-panel__meta" data-role="export-palette-row" hidden>
+            <span class="board-export-panel__label" data-role="export-palette-label">Add palette</span>
+            <div class="board-export-panel__sizes">
+              <button type="button" class="board-export-panel__size-button" data-export-palette="none">None</button>
+              <button type="button" class="board-export-panel__size-button" data-export-palette="blur">Blur</button>
+              <button type="button" class="board-export-panel__size-button" data-export-palette="bar">Colour bar</button>
+            </div>
+          </div>
+          <div class="board-export-panel__meta" data-role="export-grain-row" hidden>
+            <span class="board-export-panel__label">Grain</span>
+            <div class="board-export-panel__grain">
+              <input type="range" class="board-layout-panel__slider" data-role="export-grain" min="0" max="100" step="1" aria-label="Grain" />
+              <span class="board-export-panel__value" data-role="export-grain-value"></span>
             </div>
           </div>
           <div class="board-export-panel__meta" data-role="export-background-row">
@@ -6803,6 +7043,11 @@ function createMoodboardGrid(container, initialOptions = {}) {
     refs.exportSizeRow = getRoleRef('export-size-row');
     refs.exportEdgeRow = getRoleRef('export-edge-row');
     refs.exportPdfOptions = getRoleRef('export-pdf-options');
+    refs.exportPaletteRow = getRoleRef('export-palette-row');
+    refs.exportPaletteLabel = getRoleRef('export-palette-label');
+    refs.exportGrainRow = getRoleRef('export-grain-row');
+    refs.exportGrain = getRoleRef('export-grain');
+    refs.exportGrainValue = getRoleRef('export-grain-value');
     refs.exportSizeOptions = getRoleRef('export-size-options');
     refs.exportFormatOptions = getRoleRef('export-format-options');
     refs.exportCancel = getRoleRef('export-cancel');
@@ -6953,6 +7198,8 @@ function createMoodboardGrid(container, initialOptions = {}) {
         await exportClusterAsPdf(exportSettings);
       } else if (format === 'zip') {
         await exportImagesAsZip();
+      } else if (format === 'palette') {
+        await exportPaletteAsPng();
       } else {
         await exportClusterAsPng(exportSettings);
       }
@@ -6962,6 +7209,18 @@ function createMoodboardGrid(container, initialOptions = {}) {
       const button = event.target.closest('[data-export-format]');
       if (!button) return;
       state.exportFormat = button.dataset.exportFormat;
+      renderExportPanel();
+    });
+    addManagedEventListener(refs.exportPaletteRow, 'click', (event) => {
+      const button = event.target.closest('[data-export-palette]');
+      if (!button) return;
+      const value = button.dataset.exportPalette;
+      if (value !== 'none') state.exportPaletteStyle = value;
+      if (state.exportFormat !== 'palette') state.exportPaletteAttached = value !== 'none';
+      renderExportPanel();
+    });
+    addManagedEventListener(refs.exportGrain, 'input', (event) => {
+      state.exportGrain = Number(event.currentTarget.value);
       renderExportPanel();
     });
     addManagedEventListener(refs.exportPdfOptions, 'click', (event) => {
