@@ -2054,7 +2054,7 @@
     overflow: auto;
   }
 
-  .moodboard-grid .board-selection-toolbar {
+  .moodboard-grid.is-mobile-mode .board-selection-toolbar {
     top: auto;
     left: calc(var(--safe-area-left) + 10px);
     right: calc(var(--safe-area-right) + 10px);
@@ -2859,6 +2859,63 @@
 .moodboard-grid .board-crop-anchor__dot {
   background: #fff;
   box-shadow: none;
+}
+
+/* Several images selected --------------------------------------------- */
+.moodboard-grid:not(.is-mobile-mode) .board-selection-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: auto;
+  padding: 4px;
+  border: 1px solid var(--c-line);
+  border-radius: 9px;
+  background: var(--c-surface);
+  box-shadow: none;
+}
+
+.moodboard-grid:not(.is-mobile-mode) .board-selection-toolbar[hidden] {
+  display: none;
+}
+
+.moodboard-grid .board-selection-toolbar__count {
+  padding: 0 8px;
+  color: var(--c-text);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.moodboard-grid .board-selection-toolbar__icon-button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #b4bcc3;
+  cursor: pointer;
+}
+
+.moodboard-grid .board-selection-toolbar__icon-button .board-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.moodboard-grid .board-selection-toolbar__icon-button:hover {
+  background: var(--c-hover);
+  color: #fff;
+}
+
+.moodboard-grid .board-selection-toolbar__icon-button--danger:hover {
+  background: #c23b3b;
+}
+
+.moodboard-grid .board-selection-toolbar__icon-button:focus-visible {
+  outline: 2px solid #97d0ff;
+  outline-offset: 1px;
 }
 
 /* Empty board, messages, text tools ----------------------------------- */

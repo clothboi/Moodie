@@ -3292,103 +3292,32 @@ function createMoodboardGrid(container, initialOptions = {}) {
       return;
     }
 
-    const primaryItem = getPrimarySelectedItem();
-    const isSingleSelection = selectedCount === 1 && primaryItem;
-    const summary = document.createElement('div');
-    summary.className = 'board-selection-toolbar__summary';
+    const count = document.createElement('span');
+    count.className = 'board-selection-toolbar__count';
+    count.textContent = `${selectedCount} selected`;
 
-    const eyebrow = document.createElement('p');
-    eyebrow.className = 'board-selection-toolbar__eyebrow';
-    eyebrow.textContent = selectedCount === 1 ? 'Selection' : 'Multi-selection';
+    const addButton = (label, icon, onClick, modifier = '') => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `board-selection-toolbar__icon-button${modifier}`;
+      button.title = label;
+      button.setAttribute('aria-label', label);
+      button.innerHTML = uiIcon(icon);
+      button.addEventListener('click', onClick);
+      refs.selectionToolbar.appendChild(button);
+    };
 
-    const title = document.createElement('p');
-    title.className = 'board-selection-toolbar__title';
-    title.textContent = selectedCount === 1 ? '1 image selected' : `${selectedCount} images selected`;
-
-    summary.append(eyebrow, title);
-
-    if (isSingleSelection) {
-      const detail = document.createElement('p');
-      detail.className = 'board-selection-toolbar__detail';
-      detail.textContent =
-        primaryItem.sourceKind === 'web' && primaryItem.sourceUrl
-          ? 'Resize from the bottom-right handle and snap through the visible targets, adjust crop below, or open the source link.'
-          : 'Resize from the bottom-right handle and snap through the visible targets, then use the crop controls below to reframe the image.';
-      summary.append(detail);
-    } else {
-      const detail = document.createElement('p');
-      detail.className = 'board-selection-toolbar__detail';
-      detail.textContent = 'Drag any selected tile to move the whole selection together, or delete the current group.';
-      summary.append(detail);
-    }
-
-    const actions = document.createElement('div');
-    actions.className = 'board-selection-toolbar__actions';
-
-    const clearButton = document.createElement('button');
-    clearButton.type = 'button';
-    clearButton.className = 'board-selection-toolbar__button';
-    clearButton.textContent = 'Clear';
-    clearButton.addEventListener('click', () => {
+    refs.selectionToolbar.appendChild(count);
+    addButton(
+      `Delete ${selectedCount} images`,
+      'trash',
+      () => deleteSelection(getPrimarySelectedItem()?.id ?? null),
+      ' board-selection-toolbar__icon-button--danger',
+    );
+    addButton('Clear selection', 'close', () => {
       clearSelection();
       renderBoard();
     });
-    actions.appendChild(clearButton);
-
-    if (isSingleSelection && primaryItem.sourceKind === 'web' && primaryItem.sourceUrl) {
-      const linkButton = document.createElement('button');
-      linkButton.type = 'button';
-      linkButton.className = 'board-selection-toolbar__button board-selection-toolbar__button--primary';
-      linkButton.textContent = 'Open Link';
-      linkButton.addEventListener('click', () => {
-        openItemSource(primaryItem);
-      });
-      actions.appendChild(linkButton);
-    }
-
-    const deleteButton = document.createElement('button');
-    deleteButton.type = 'button';
-    deleteButton.className = 'board-selection-toolbar__button board-selection-toolbar__button--danger';
-    deleteButton.textContent = selectedCount === 1 ? 'Delete' : `Delete ${selectedCount}`;
-    deleteButton.addEventListener('click', () => {
-      deleteSelection(primaryItem?.id ?? null);
-    });
-    actions.appendChild(deleteButton);
-
-    refs.selectionToolbar.append(summary, actions);
-
-    if (isSingleSelection) {
-      const cropRow = document.createElement('div');
-      cropRow.className = 'board-selection-toolbar__crop';
-
-      const cropLabel = document.createElement('span');
-      cropLabel.className = 'board-selection-toolbar__crop-label';
-      cropLabel.textContent = 'Crop zoom';
-
-      const cropValue = document.createElement('span');
-      cropValue.className = 'board-selection-toolbar__crop-value';
-      cropValue.textContent = formatCropZoomLabel(getItemCrop(primaryItem).zoom);
-
-      const cropSlider = document.createElement('input');
-      cropSlider.type = 'range';
-      cropSlider.className = 'board-selection-toolbar__slider';
-      cropSlider.min = String(CROP_ZOOM_MIN);
-      cropSlider.max = String(CROP_ZOOM_MAX);
-      cropSlider.step = String(CROP_ZOOM_STEP);
-      cropSlider.value = String(getItemCrop(primaryItem).zoom);
-      cropSlider.setAttribute('aria-label', 'Crop zoom');
-      cropSlider.addEventListener('input', (event) => {
-        const nextZoom = Number(event.currentTarget.value);
-        cropValue.textContent = formatCropZoomLabel(nextZoom);
-        setItemCropZoom(primaryItem.id, nextZoom);
-      });
-      cropSlider.addEventListener('change', (event) => {
-        setItemCropZoom(primaryItem.id, Number(event.currentTarget.value), { save: true });
-      });
-
-      cropRow.append(cropLabel, cropValue, cropSlider);
-      refs.selectionToolbar.append(cropRow);
-    }
   }
 
   function syncLayoutControls() {
