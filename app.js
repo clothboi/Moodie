@@ -3697,14 +3697,16 @@ function createMoodboardGrid(container, initialOptions = {}) {
       zoomControl.className = 'board-tile-zoom';
       zoomControl.style.left = `${tileViewportFrame.left}px`;
       zoomControl.style.width = `${tileViewportFrame.width}px`;
-      zoomControl.style.top = `${
-        fitsBelow
-          ? tileBottom + zoomGap
-          : Math.max(visibleTop + zoomGap, tileViewportFrame.top - zoomGap - zoomHeight)
-      }px`;
+      const zoomTop = fitsBelow
+        ? tileBottom + zoomGap
+        : Math.max(visibleTop + zoomGap, tileViewportFrame.top - zoomGap - zoomHeight);
+      zoomControl.style.top = `${zoomTop}px`;
 
       const cropValue = document.createElement('span');
       cropValue.className = 'board-tile-zoom__value';
+      // Top left of the image, opposite the delete button.
+      cropValue.style.left = `${inset}px`;
+      cropValue.style.top = `${tileViewportFrame.top + inset - zoomTop}px`;
       cropValue.textContent = formatCropZoomLabel(getItemCrop(selectedItem).zoom);
 
       const cropSlider = document.createElement('input');
