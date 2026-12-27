@@ -331,8 +331,33 @@ export function analyseColours(tiles) {
   }
 
   return groups
-    .map((group, index) => ({ hex: toHex(group.lab), light: group.lab[0] > 0.62, share: shares[index] / 100, percent: percents[index] }))
+    .map((group, index) => ({ hex: toHex(group.lab), lab: group.lab, light: group.lab[0] > 0.62, share: shares[index] / 100, percent: percents[index] }))
     .sort((first, second) => second.share - first.share);
+}
+
+// Same colours in hue order, so similar ones sit together. Greys, blacks and
+// whites have no real hue, so they go at the end, light to dark.
+export function orderByHue(colours) {
+  const chroma = ({ lab }) => Math.hypot(lab[1], lab[2]);
+  const hue = ({ lab }) => (Math.atan2(lab[2], lab[1]) * 180) / Math.PI;
+  const neutrals = colours.filter((colour) => chroma(colour) < 0.03).sort((p, q) => q.lab[0] - p.lab[0]);
+  const hued = colours.filter((colour) => chroma(colour) >= 0.03).sort((p, q) => hue(p) - hue(q));
+
+  // Hue is a circle: cut it at the widest gap so no close pair is split up.
+  let start = 0;
+  let widest = -1;
+
+  hued.forEach((colour, index) => {
+    const previous = hued[(index + hued.length - 1) % hued.length];
+    const gap = (hue(colour) - hue(previous) + 360) % 360;
+
+    if (gap > widest) {
+      widest = gap;
+      start = index;
+    }
+  });
+
+  return [...hued.slice(start), ...hued.slice(0, start), ...neutrals];
 }
 
 // Height of the bar's percentage row, as a share of its width.
@@ -350,7 +375,7 @@ function roundedRect(context, x, y, width, height, radius) {
 }
 
 // Draws either palette into a rectangle. `pixelScale` is output pixels per unit.
-export function drawPalette(context, { style, x, y, width, height, tiles, grain, grainScale, radius = 0, ink = '#fff', font = 'sans-serif', pixelScale = 1 }) {
+export function drawPalette(context, { style, order = 'hue', x, y, width, height, tiles, grain, grainScale, radius = 0, ink = '#fff', font = 'sans-serif', pixelScale = 1 }) {
   context.save();
 
   if (style === 'blur') {
@@ -366,7 +391,8 @@ export function drawPalette(context, { style, x, y, width, height, tiles, grain,
     return;
   }
 
-  const colours = analyseColours(tiles);
+  const found = analyseColours(tiles);
+  const colours = order === 'hue' ? orderByHue(found) : found;
 
   if (!colours.length) {
     context.restore();

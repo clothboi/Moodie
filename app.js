@@ -297,6 +297,7 @@ function createMoodboardGrid(container, initialOptions = {}) {
     exportPdfRoundedCorners: true,
     exportPaletteStyle: 'blur',
     exportPaletteAttached: false,
+    exportPaletteOrder: 'hue',
     exportGrain: 50,
     exportTargetEdge: EXPORT_MAX_EDGE,
     exportIncludeBackground: true,
@@ -2797,6 +2798,7 @@ function createMoodboardGrid(container, initialOptions = {}) {
 
     return {
       style: state.exportPaletteStyle,
+      order: state.exportPaletteOrder,
       grain: state.exportGrain / 100,
       ink: isLight ? '#16191C' : '#E7EBEE',
       font: window.getComputedStyle(refs.root).fontFamily,
@@ -3338,6 +3340,14 @@ function createMoodboardGrid(container, initialOptions = {}) {
         button.disabled = controlsDisabled;
         button.classList.toggle('board-export-panel__size-button--active', value === current);
         button.setAttribute('aria-pressed', String(value === current));
+      });
+    }
+    if (refs.exportOrderRow) {
+      refs.exportOrderRow.hidden = isBlurPalette || !(isPalette || (canAttachPalette && state.exportPaletteAttached));
+      refs.exportOrderRow.querySelectorAll('[data-export-order]').forEach((button) => {
+        const selected = button.dataset.exportOrder === state.exportPaletteOrder;
+        button.classList.toggle('board-export-panel__size-button--active', selected);
+        button.setAttribute('aria-pressed', String(selected));
       });
     }
     if (refs.exportGrainRow) {
@@ -6941,6 +6951,13 @@ function createMoodboardGrid(container, initialOptions = {}) {
               <button type="button" class="board-export-panel__size-button" data-export-palette="bar">Colour bar</button>
             </div>
           </div>
+          <div class="board-export-panel__meta" data-role="export-order-row" hidden>
+            <span class="board-export-panel__label">Arrange by</span>
+            <div class="board-export-panel__sizes">
+              <button type="button" class="board-export-panel__size-button" data-export-order="hue">Hue</button>
+              <button type="button" class="board-export-panel__size-button" data-export-order="amount">Amount</button>
+            </div>
+          </div>
           <div class="board-export-panel__meta" data-role="export-grain-row" hidden>
             <span class="board-export-panel__label">Grain</span>
             <div class="board-export-panel__grain">
@@ -7045,6 +7062,7 @@ function createMoodboardGrid(container, initialOptions = {}) {
     refs.exportPdfOptions = getRoleRef('export-pdf-options');
     refs.exportPaletteRow = getRoleRef('export-palette-row');
     refs.exportPaletteLabel = getRoleRef('export-palette-label');
+    refs.exportOrderRow = getRoleRef('export-order-row');
     refs.exportGrainRow = getRoleRef('export-grain-row');
     refs.exportGrain = getRoleRef('export-grain');
     refs.exportGrainValue = getRoleRef('export-grain-value');
@@ -7217,6 +7235,12 @@ function createMoodboardGrid(container, initialOptions = {}) {
       const value = button.dataset.exportPalette;
       if (value !== 'none') state.exportPaletteStyle = value;
       if (state.exportFormat !== 'palette') state.exportPaletteAttached = value !== 'none';
+      renderExportPanel();
+    });
+    addManagedEventListener(refs.exportOrderRow, 'click', (event) => {
+      const button = event.target.closest('[data-export-order]');
+      if (!button) return;
+      state.exportPaletteOrder = button.dataset.exportOrder;
       renderExportPanel();
     });
     addManagedEventListener(refs.exportGrain, 'input', (event) => {

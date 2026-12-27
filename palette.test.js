@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyseColours } from './palette.js';
+import { analyseColours, orderByHue } from './palette.js';
 
 const flat = (r, g, b, width, height) => ({
   width,
@@ -21,5 +21,15 @@ describe('analyseColours', () => {
 
   it('skips images that cannot be read', () => {
     expect(analyseColours([{ width: 1, height: 1, pixels: null }])).toEqual([]);
+  });
+});
+
+describe('orderByHue', () => {
+  it('keeps similar colours together and puts neutrals last, light to dark', () => {
+    const tiles = [[20, 20, 20], [220, 40, 90], [30, 60, 200], [235, 235, 235], [230, 120, 30], [60, 150, 220]];
+    const order = orderByHue(analyseColours(tiles.map((rgb, i) => flat(...rgb, 1 + i / 10, 1)))).map(({ hex }) => hex);
+    expect(order.slice(-2)).toEqual(['#EBEBEB', '#141414']);
+    expect(Math.abs(order.indexOf('#1E3CC8') - order.indexOf('#3C96DC'))).toBe(1);
+    expect(Math.abs(order.indexOf('#DC285A') - order.indexOf('#E6781E'))).toBe(1);
   });
 });
