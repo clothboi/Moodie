@@ -3624,7 +3624,7 @@ function createMoodboardGrid(container, initialOptions = {}) {
         tileViewportFrame
           ? {
               left: tileViewportFrame.left + tileViewportFrame.width / 2,
-              top: tileViewportFrame.top + tileViewportFrame.height - 24 * zoom * 1.1 - 14 - anchorSize / 2,
+              top: tileViewportFrame.top + tileViewportFrame.height - 36 * zoom - anchorSize / 2,
             }
           : getViewportFrameRect(
               {
@@ -3650,8 +3650,7 @@ function createMoodboardGrid(container, initialOptions = {}) {
     }
 
     if (isSingleSelectedTile && selectedItem && tileViewportFrame) {
-      // Controls sit inside the image: actions top right, crop zoom along the
-      // bottom, lined up with the resize handle.
+      // Actions sit inside the image, top right. Crop zoom sits just below it.
       const hasLink = selectedItem.sourceKind === 'web' && selectedItem.sourceUrl;
       const inset = clamp(8 * zoom, 5, 10);
       const buttonSize = clamp(26 * zoom, 20, 28);
@@ -3689,18 +3688,23 @@ function createMoodboardGrid(container, initialOptions = {}) {
       addAction('Delete', 'trash', () => deleteSelection(selectedItem.id), ' board-tile-actions__button--danger');
       refs.cropAnchorLayer.appendChild(actions);
 
-      // The handle is 28px, 10px in, and scales with the lifted tile.
-      const tileScale = zoom * 1.1;
+      const zoomGap = 8;
+      const zoomHeight = 16;
+      const visibleBottom =
+        (refs.shell?.scrollTop ?? 0) + getViewportHeight() - getSafeAreaInsets().bottom - zoomGap;
+      const fitsBelow = tileBottom + zoomGap + zoomHeight <= visibleBottom;
       const zoomControl = document.createElement('div');
       zoomControl.className = 'board-tile-zoom';
-      zoomControl.style.left = `${tileViewportFrame.left + 10 * tileScale}px`;
-      zoomControl.style.width = `${Math.max(24, tileViewportFrame.width - 56 * tileScale)}px`;
-      zoomControl.style.top = `${tileBottom - 24 * tileScale}px`;
+      zoomControl.style.left = `${tileViewportFrame.left}px`;
+      zoomControl.style.width = `${tileViewportFrame.width}px`;
+      zoomControl.style.top = `${
+        fitsBelow
+          ? tileBottom + zoomGap
+          : Math.max(visibleTop + zoomGap, tileViewportFrame.top - zoomGap - zoomHeight)
+      }px`;
 
       const cropValue = document.createElement('span');
       cropValue.className = 'board-tile-zoom__value';
-      // Top left of the image, clear of the crop dot.
-      cropValue.style.top = `${inset + 24 * tileScale + 8 - tileViewportFrame.height}px`;
       cropValue.textContent = formatCropZoomLabel(getItemCrop(selectedItem).zoom);
 
       const cropSlider = document.createElement('input');

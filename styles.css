@@ -2798,7 +2798,6 @@
   padding: 0 6px;
   border-radius: 8px;
   background: rgba(15, 17, 19, 0.62);
-  transform: translateY(-50%);
   pointer-events: auto;
 }
 
@@ -2817,6 +2816,7 @@
 /* The number only shows while the slider is being used. */
 .moodboard-grid .board-tile-zoom__value {
   position: absolute;
+  top: calc(100% + 4px);
   left: 0;
   padding: 3px 5px;
   border-radius: 5px;
