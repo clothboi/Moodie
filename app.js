@@ -3420,8 +3420,10 @@ function createMoodboardGrid(container, initialOptions = {}) {
 
     const hudRect = refs.hud.getBoundingClientRect();
     const rootRect = refs.root.getBoundingClientRect();
-    panel.style.left = `${hudRect.left - rootRect.left}px`;
-    panel.style.top = `${hudRect.bottom - rootRect.top + 12}px`;
+    const hudCenter = hudRect.top + hudRect.height / 2 - rootRect.top;
+    const maxTop = rootRect.height - panel.offsetHeight - 14;
+    panel.style.left = `${hudRect.right - rootRect.left + 12}px`;
+    panel.style.top = `${Math.max(14, Math.min(hudCenter - panel.offsetHeight / 2, maxTop))}px`;
   }
 
   function renderHud() {
@@ -3432,6 +3434,8 @@ function createMoodboardGrid(container, initialOptions = {}) {
     renderMobileZoomRail();
     refs.root?.classList.toggle('is-mobile-mode', state.isMobileMode);
     if (refs.mobileGate) refs.mobileGate.hidden = !state.isMobileMode;
+    // Keep the side menu out while one of its panels is open.
+    refs.hud?.classList.toggle('board-hud--open', state.isUtilityPanelOpen || state.isExportPanelOpen);
 
     if (refs.utilityToggle) {
       refs.utilityToggle.setAttribute('aria-expanded', String(state.isUtilityPanelOpen));
@@ -6694,6 +6698,10 @@ function createMoodboardGrid(container, initialOptions = {}) {
           </div>
         </div>
         <div class="board-hud" data-role="hud">
+          <button type="button" class="board-hud__handle" aria-label="Menu">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h10" /></svg>
+          </button>
+          <div class="board-hud__drawer">
           <div class="board-hud__context" data-role="hud-context">
             <div class="board-hud__context-row">
               <p class="board-hud__title" data-role="title"></p>
@@ -6738,6 +6746,7 @@ function createMoodboardGrid(container, initialOptions = {}) {
               aria-haspopup="dialog"
               aria-expanded="false"
             >Settings</button>
+          </div>
           </div>
         </div>
         <div class="board-mobile-zoom" data-role="mobile-zoom" hidden>
@@ -6987,6 +6996,12 @@ function createMoodboardGrid(container, initialOptions = {}) {
       setActiveWidget();
     });
     addManagedEventListener(refs.newProject, 'click', startNewProject);
+    // A clicked button keeps focus, which would hold the side menu open.
+    addManagedEventListener(refs.hud, 'pointerleave', () => {
+      if (refs.hud.contains(document.activeElement)) {
+        document.activeElement.blur();
+      }
+    });
     addManagedEventListener(refs.importImages, 'click', () => {
       setActiveWidget();
       openImportPicker();
