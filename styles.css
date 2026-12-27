@@ -2043,8 +2043,8 @@
     height: min(40vh, 240px);
   }
 
-  .moodboard-grid .board-utility-panel,
-  .moodboard-grid .board-export-panel {
+  .moodboard-grid.is-mobile-mode .board-utility-panel,
+  .moodboard-grid.is-mobile-mode .board-export-panel {
     left: calc(var(--safe-area-left) + 10px) !important;
     right: calc(var(--safe-area-right) + 10px);
     top: auto !important;
@@ -2070,7 +2070,7 @@
     grid-column: 1 / -1;
   }
 
-  .moodboard-grid .board-toast {
+  .moodboard-grid.is-mobile-mode .board-toast {
     left: calc(var(--safe-area-left) + 10px);
     right: calc(var(--safe-area-right) + 10px);
     bottom: calc(var(--safe-area-bottom) + 178px);
@@ -2285,8 +2285,24 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* Desktop side menu: a small tab on the left edge that slides out     */
+/* Compact UI: icon menu on the left edge, small panels, tile controls */
 /* ------------------------------------------------------------------ */
+.moodboard-grid {
+  --c-surface: #16191c;
+  --c-raised: #22262a;
+  --c-hover: #2c3136;
+  --c-line: #2d3237;
+  --c-text: #e7ebee;
+  --c-muted: #98a1a9;
+}
+
+.moodboard-grid .board-icon {
+  display: block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
 .moodboard-grid .board-hud__handle {
   display: none;
 }
@@ -2295,11 +2311,12 @@
   display: contents;
 }
 
+/* Menu ------------------------------------------------------------- */
 .moodboard-grid:not(.is-mobile-mode) .board-hud {
   inset: 50% auto auto 0;
   display: block;
-  width: 156px;
-  padding: 0 0 0 10px;
+  width: 52px;
+  padding: 0 0 0 8px;
   border: 0;
   border-radius: 0;
   background: none;
@@ -2312,68 +2329,74 @@
 .moodboard-grid:not(.is-mobile-mode) .board-hud__handle {
   position: absolute;
   top: 50%;
-  left: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 64px;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
   padding: 0;
-  border: 1px solid var(--ui-border-strong);
-  border-left: 0;
-  border-radius: 0 12px 12px 0;
-  background: var(--ui-surface-1);
-  color: var(--ui-text-strong);
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  background: var(--c-surface);
+  color: var(--c-text);
   cursor: pointer;
   outline: none;
   transform: translateY(-50%);
   pointer-events: auto;
 }
 
+/* Reaches the screen edge, so throwing the cursor left opens the menu. */
+.moodboard-grid:not(.is-mobile-mode) .board-hud__handle::before {
+  content: "";
+  position: absolute;
+  inset: -12px -4px -12px -9px;
+}
+
 .moodboard-grid:not(.is-mobile-mode) .board-hud__drawer {
   position: relative;
   display: block;
-  padding: 10px;
-  border: 1px solid var(--ui-border-strong);
-  border-radius: 18px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0)),
-    var(--ui-surface-1);
-  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.24);
+  padding: 4px;
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  background: var(--c-surface);
   visibility: hidden;
-  transform: translateX(calc(-100% - 12px));
+  opacity: 0;
+  transform: translateX(-8px);
   /* Short delay on close so a slightly missed cursor does not shut it. */
-  transition: transform 180ms ease-in 220ms, visibility 0s linear 400ms;
+  transition:
+    transform 120ms ease-in 220ms,
+    opacity 120ms ease-in 220ms,
+    visibility 0s linear 340ms;
 }
 
 .moodboard-grid:not(.is-mobile-mode) .board-hud:hover .board-hud__drawer,
 .moodboard-grid:not(.is-mobile-mode) .board-hud--open .board-hud__drawer {
   visibility: visible;
+  opacity: 1;
   transform: none;
   pointer-events: auto;
-  transition: transform 180ms ease-out, visibility 0s;
-}
-
-.moodboard-grid:not(.is-mobile-mode) .board-hud:hover .board-hud__handle,
-.moodboard-grid:not(.is-mobile-mode) .board-hud--open .board-hud__handle {
-  opacity: 0;
+  transition: transform 140ms ease-out, opacity 140ms ease-out;
 }
 
 /* Kept separate so a browser without :has() still gets the hover rule. */
 .moodboard-grid:not(.is-mobile-mode) .board-hud:has(:focus-visible) .board-hud__drawer {
   visibility: visible;
+  opacity: 1;
   transform: none;
   pointer-events: auto;
-  transition: transform 180ms ease-out, visibility 0s;
+  transition: transform 140ms ease-out, opacity 140ms ease-out;
 }
 
-.moodboard-grid:not(.is-mobile-mode) .board-hud:has(:focus-visible) .board-hud__handle {
-  opacity: 0;
+.moodboard-grid:not(.is-mobile-mode) .board-hud__context {
+  display: none;
 }
 
-.moodboard-grid:not(.is-mobile-mode) .board-hud__context,
 .moodboard-grid:not(.is-mobile-mode) .board-hud__actions {
   position: static;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
   border: 0;
   border-radius: 0;
   background: none;
@@ -2381,39 +2404,558 @@
   pointer-events: inherit;
 }
 
-.moodboard-grid:not(.is-mobile-mode) .board-hud__context {
-  gap: 4px;
-  padding: 4px 6px 12px;
+.moodboard-grid:not(.is-mobile-mode) .board-hud__button {
+  position: relative;
+  width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: #b4bcc3;
+  transition: background 120ms ease, color 120ms ease;
 }
 
-.moodboard-grid:not(.is-mobile-mode) .board-hud__title {
-  font-size: 0.72rem;
-  letter-spacing: 0.12em;
-  line-height: 1.35;
-  white-space: normal;
+.moodboard-grid:not(.is-mobile-mode) .board-hud__button:hover,
+.moodboard-grid:not(.is-mobile-mode) .board-hud__button:focus-visible,
+.moodboard-grid:not(.is-mobile-mode) .board-hud__button--active {
+  background: var(--c-hover);
+  color: #fff;
+  transform: none;
 }
 
-.moodboard-grid:not(.is-mobile-mode) .board-hud__count {
-  font-size: 0.78rem;
-  font-weight: 400;
+.moodboard-grid:not(.is-mobile-mode) .board-hud__button:disabled {
+  background: none;
+  color: #555d64;
 }
 
-.moodboard-grid:not(.is-mobile-mode) .board-hud__mode,
-.moodboard-grid:not(.is-mobile-mode) .board-hud__summary {
+.moodboard-grid:not(.is-mobile-mode) .board-hud__button::after {
+  content: attr(data-label);
+  position: absolute;
+  left: 44px;
+  padding: 6px 8px;
+  border: 1px solid var(--c-line);
+  border-radius: 6px;
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.moodboard-grid:not(.is-mobile-mode) .board-hud__button:hover::after,
+.moodboard-grid:not(.is-mobile-mode) .board-hud__button:focus-visible::after {
+  opacity: 1;
+}
+
+.moodboard-grid:not(.is-mobile-mode) .board-hud--open .board-hud__button::after {
   display: none;
 }
 
-.moodboard-grid:not(.is-mobile-mode) .board-hud__actions {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
-  padding: 0;
+/* Panels ------------------------------------------------------------ */
+.moodboard-grid:not(.is-mobile-mode) .board-utility-panel,
+.moodboard-grid:not(.is-mobile-mode) .board-export-panel {
+  right: auto;
+  bottom: auto;
+  width: min(292px, calc(100% - 78px));
+  max-height: calc(100% - 28px);
+  gap: 12px;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  background: var(--c-surface);
+  backdrop-filter: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
 }
 
-.moodboard-grid:not(.is-mobile-mode) .board-hud__actions .board-hud__button {
-  align-self: stretch;
-  min-height: 38px;
+.moodboard-grid .board-panel__header {
+  align-items: center;
+}
+
+.moodboard-grid .board-panel__title {
+  color: var(--c-text);
+  font-size: 13px;
+}
+
+.moodboard-grid .board-panel__dismiss {
+  width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--c-muted);
+}
+
+.moodboard-grid .board-panel__dismiss .board-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.moodboard-grid .board-panel__dismiss:hover,
+.moodboard-grid .board-panel__dismiss:focus-visible {
+  background: var(--c-hover);
+  color: #fff;
+  transform: none;
+}
+
+.moodboard-grid .board-utility-panel__section {
+  gap: 8px;
+}
+
+.moodboard-grid .board-layout-panel__row,
+.moodboard-grid .board-layout-panel__row--color {
+  display: grid;
+  grid-template-columns: 58px 20px minmax(0, 1fr) 20px 36px;
+  gap: 6px;
+  align-items: center;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.moodboard-grid .board-layout-panel__row--color {
+  grid-template-columns: 58px 28px minmax(0, 1fr);
+}
+
+.moodboard-grid .board-layout-panel__label,
+.moodboard-grid .board-export-panel__label {
+  color: var(--c-muted);
+  font-size: 12px;
+}
+
+.moodboard-grid .board-layout-panel__value,
+.moodboard-grid .board-export-panel__value {
+  color: var(--c-text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.moodboard-grid .board-layout-panel__stepper {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--c-muted);
+  font-size: 14px;
+  line-height: 1;
+}
+
+.moodboard-grid .board-layout-panel__stepper:hover,
+.moodboard-grid .board-layout-panel__stepper:focus-visible {
+  background: var(--c-hover);
+  color: #fff;
+  transform: none;
+}
+
+.moodboard-grid .board-layout-panel__backdrop-controls {
+  display: flex;
+  gap: 6px;
+}
+
+.moodboard-grid .board-layout-panel__row--color .board-layout-panel__color-picker {
+  width: 28px;
+  min-height: 0;
+  height: 26px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #4a5157;
+  border-radius: 6px;
+}
+
+.moodboard-grid .board-export-panel__color-picker::-webkit-color-swatch {
+  border-radius: 0;
+}
+
+.moodboard-grid .board-export-panel__hex-input {
+  min-width: 0;
+  min-height: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--c-raised);
+  color: var(--c-text);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.moodboard-grid .board-layout-panel__reset {
+  min-height: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--c-muted);
+  font-size: 12px;
+}
+
+.moodboard-grid .board-layout-panel__reset:hover,
+.moodboard-grid .board-layout-panel__reset:focus-visible,
+.moodboard-grid .board-export-panel__hex-input:hover,
+.moodboard-grid .board-export-panel__hex-input:focus-visible {
+  background: var(--c-hover);
+  color: #fff;
+  transform: none;
+}
+
+.moodboard-grid .board-export-panel__preview {
+  min-height: 132px;
+  height: 132px;
+  padding: 8px;
+  border: 0;
+  border-radius: 6px;
+}
+
+.moodboard-grid .board-export-panel__preview:not([data-transparent="true"]) {
+  background: #0f1113;
+}
+
+.moodboard-grid .board-export-panel__preview-canvas {
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+.moodboard-grid .board-export-panel__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 26px;
+}
+
+.moodboard-grid .board-export-panel__sizes {
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: #0f1113;
+}
+
+.moodboard-grid .board-export-panel__size-button {
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--c-muted);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.moodboard-grid .board-export-panel__size-button:hover,
+.moodboard-grid .board-export-panel__size-button:focus-visible {
+  background: none;
+  color: #fff;
+  transform: none;
+}
+
+.moodboard-grid .board-export-panel__size-button--active,
+.moodboard-grid .board-export-panel__size-button--active:hover,
+.moodboard-grid .board-export-panel__size-button--active:focus-visible {
+  background: var(--c-hover);
+  color: #fff;
+}
+
+.moodboard-grid .board-export-panel__size-button:disabled {
+  background: none;
+  color: #555d64;
+}
+
+.moodboard-grid .board-export-panel__actions {
+  display: block;
+}
+
+.moodboard-grid .board-export-panel__action--primary,
+.moodboard-grid .board-empty-state__button {
+  width: 100%;
+  min-height: 30px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--c-text);
+  color: #16191c;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.moodboard-grid .board-export-panel__action--primary:hover,
+.moodboard-grid .board-export-panel__action--primary:focus-visible,
+.moodboard-grid .board-empty-state__button:hover,
+.moodboard-grid .board-empty-state__button:focus-visible {
+  background: #fff;
+  color: #16191c;
+  transform: none;
+}
+
+.moodboard-grid .board-export-panel__action--primary:disabled {
+  background: var(--c-raised);
+  color: #6b747c;
+}
+
+/* Sliders ----------------------------------------------------------- */
+.moodboard-grid .board-layout-panel__slider,
+.moodboard-grid .board-tile-zoom__slider {
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  background: none;
+  cursor: ew-resize;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.moodboard-grid .board-layout-panel__slider::-webkit-slider-runnable-track,
+.moodboard-grid .board-tile-zoom__slider::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 1px;
+  background: #4a5157;
+}
+
+.moodboard-grid .board-layout-panel__slider::-webkit-slider-thumb,
+.moodboard-grid .board-tile-zoom__slider::-webkit-slider-thumb {
+  width: 10px;
+  height: 10px;
+  margin-top: -4px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.moodboard-grid .board-layout-panel__slider::-moz-range-track,
+.moodboard-grid .board-tile-zoom__slider::-moz-range-track {
+  height: 2px;
+  border-radius: 1px;
+  background: #4a5157;
+}
+
+.moodboard-grid .board-layout-panel__slider::-moz-range-thumb,
+.moodboard-grid .board-tile-zoom__slider::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+
+/* Selected image ----------------------------------------------------- */
+.moodboard-grid .board-tile--lifted {
+  outline: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+}
+
+.moodboard-grid .board-tile-actions {
+  position: absolute;
+  display: flex;
+  gap: 4px;
+  transform: translateX(-100%);
+  pointer-events: auto;
+}
+
+.moodboard-grid .board-tile-actions__button {
+  display: grid;
+  place-items: center;
+  width: var(--tile-button-size, 26px);
+  height: var(--tile-button-size, 26px);
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(15, 17, 19, 0.62);
+  color: #fff;
+  cursor: pointer;
+}
+
+.moodboard-grid .board-tile-actions__button .board-icon {
+  width: 58%;
+  height: 58%;
+}
+
+.moodboard-grid .board-tile-actions__button:hover {
+  background: rgba(15, 17, 19, 0.9);
+}
+
+.moodboard-grid .board-tile-actions__button--danger:hover {
+  background: #c23b3b;
+}
+
+.moodboard-grid .board-tile-zoom {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: rgba(15, 17, 19, 0.62);
+  transform: translateY(-50%);
+  pointer-events: auto;
+}
+
+.moodboard-grid .board-tile-zoom__slider {
+  min-width: 0;
+}
+
+.moodboard-grid .board-tile-zoom__slider::-webkit-slider-runnable-track {
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.moodboard-grid .board-tile-zoom__slider::-moz-range-track {
+  background: rgba(255, 255, 255, 0.45);
+}
+
+/* The number only shows while the slider is being used. */
+.moodboard-grid .board-tile-zoom__value {
+  position: absolute;
+  left: 0;
+  padding: 3px 5px;
+  border-radius: 5px;
+  background: rgba(15, 17, 19, 0.85);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.moodboard-grid .board-tile-zoom__slider:active + .board-tile-zoom__value,
+.moodboard-grid .board-tile-zoom__slider:focus-visible + .board-tile-zoom__value {
+  opacity: 1;
+}
+
+.moodboard-grid .board-tile__handle {
+  border: 0;
+  border-radius: 6px;
+  background: rgba(15, 17, 19, 0.62);
+  backdrop-filter: none;
+}
+
+.moodboard-grid .board-tile__handle::before {
+  display: none;
+}
+
+.moodboard-grid .board-tile__handle::after {
+  right: 9px;
+  bottom: 9px;
+  border-right: 1.5px solid #fff;
+  border-bottom: 1.5px solid #fff;
+}
+
+.moodboard-grid .board-crop-anchor {
+  border: 1.5px solid #fff;
+  background: rgba(15, 17, 19, 0.3);
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+.moodboard-grid .board-crop-anchor__dot {
+  background: #fff;
+  box-shadow: none;
+}
+
+/* Empty board, messages, text tools ----------------------------------- */
+.moodboard-grid .board-empty-state {
+  width: min(560px, calc(100% - 120px));
+}
+
+.moodboard-grid .board-empty-state__card {
+  padding: 32px;
+  border: 1px solid var(--c-line);
+  border-radius: 18px;
+  background: var(--c-surface);
+  box-shadow: none;
+}
+
+.moodboard-grid .board-empty-state__eyebrow,
+.moodboard-grid .board-empty-state__hints {
+  display: none;
+}
+
+.moodboard-grid .board-empty-state__title {
+  margin-bottom: 10px;
+  font-size: 27px;
+  line-height: 1.3;
+}
+
+.moodboard-grid .board-empty-state__copy {
+  color: var(--c-muted);
+  font-size: 22px;
+  line-height: 1.5;
+}
+
+.moodboard-grid .board-empty-state__actions {
+  margin-top: 26px;
+}
+
+/* The card sits on the board, which is shown at about half size. */
+.moodboard-grid .board-empty-state__button {
+  height: 56px;
+  border-radius: 12px;
+  font-size: 23px;
+}
+
+.moodboard-grid .board-toast {
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  box-shadow: none;
+}
+
+.moodboard-grid .annotation-toolbar {
+  gap: 2px;
+  padding: 4px;
+  border-color: var(--c-line);
+  background: var(--c-surface);
+  backdrop-filter: none;
+}
+
+.moodboard-grid .annotation-toolbar__btn,
+.moodboard-grid .annotation-toolbar__select {
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: 12px;
+}
+
+.moodboard-grid .annotation-toolbar__btn:hover,
+.moodboard-grid .annotation-toolbar__select:hover {
+  background: var(--c-hover);
+}
+
+.moodboard-grid .annotation-toolbar__color {
+  width: 26px;
+  height: 26px;
+  overflow: hidden;
+  border-color: #4a5157;
+  border-radius: 6px;
+}
+
+.moodboard-grid .board-hud__button:focus-visible,
+.moodboard-grid .board-hud__handle:focus-visible,
+.moodboard-grid .board-panel__dismiss:focus-visible,
+.moodboard-grid .board-layout-panel__stepper:focus-visible,
+.moodboard-grid .board-layout-panel__slider:focus-visible,
+.moodboard-grid .board-layout-panel__reset:focus-visible,
+.moodboard-grid .board-export-panel__hex-input:focus-visible,
+.moodboard-grid .board-export-panel__color-picker:focus-visible,
+.moodboard-grid .board-export-panel__size-button:focus-visible,
+.moodboard-grid .board-export-panel__action:focus-visible,
+.moodboard-grid .board-empty-state__button:focus-visible,
+.moodboard-grid .board-tile-actions__button:focus-visible,
+.moodboard-grid .board-tile-zoom__slider:focus-visible {
+  outline: 2px solid #97d0ff;
+  outline-offset: 1px;
 }
 
 @media (prefers-reduced-motion: reduce) {

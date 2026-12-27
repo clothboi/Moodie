@@ -236,6 +236,19 @@ function createMoodboardGrid(container, initialOptions = {}) {
   const MOBILE_VIEWPORT_SIDE_PADDING = 16;
   const MOBILE_VIEWPORT_BOTTOM_PADDING = 16;
   const MOBILE_VIEWPORT_TOP_GAP = 12;
+  const UI_ICON_PATHS = {
+    new: 'M9 2H4v12h8V5zM9 2v3h3M8 7.5v4M6 9.5h4',
+    open: 'M2 12.5v-9h4l1.5 2H14v7z',
+    text: 'M3.5 5V3.5h9V5M8 3.5v9M6 12.5h4',
+    save: 'M8 2.5v8M5 7.5l3 3 3-3M3 13.5h10',
+    settings: 'M2 5h6M12 5h2M2 11h2M8 11h6M10 3v4M6 9v4',
+    close: 'M4 4l8 8M12 4l-8 8',
+    trash: 'M3 4.5h10M6.5 4.5v-2h3v2M4.5 4.5l.5 9h6l.5-9',
+    link: 'M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5',
+    select: 'M3 8.5l3.5 3.5L13 4.5',
+  };
+  const uiIcon = (name) =>
+    `<svg class="board-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${UI_ICON_PATHS[name]}" /></svg>`;
   const LAYOUT_CONTROL_CONFIG = [
     { key: 'gapPx', role: 'gap', label: 'Space', ariaLabel: 'space' },
     { key: 'radiusPx', role: 'radius', label: 'Corners', ariaLabel: 'corners' },
@@ -278,7 +291,7 @@ function createMoodboardGrid(container, initialOptions = {}) {
     isUtilityPanelOpen: false,
     activeUtilityTab: 'layout',
     isExportPanelOpen: false,
-    exportFormat: 'png',
+    exportFormat: 'json',
     exportPdfRoundedCorners: true,
     exportTargetEdge: EXPORT_MAX_EDGE,
     exportIncludeBackground: true,
@@ -2596,10 +2609,6 @@ function createMoodboardGrid(container, initialOptions = {}) {
     }
   }
 
-  function openBoardPicker() {
-    refs.openInput?.click();
-  }
-
   async function loadBoardFromFile(file) {
     if (!file) {
       return;
@@ -3146,23 +3155,25 @@ function createMoodboardGrid(container, initialOptions = {}) {
     const currentWidth = bounds ? Math.max(1, Math.round(bounds.width)) : 0;
     const currentHeight = bounds ? Math.max(1, Math.round(bounds.height)) : 0;
     const output = getExportOutputSize(bounds, state.exportTargetEdge);
-    const controlsDisabled = !bounds || state.exportState.isExporting;
+    const isBoard = state.exportFormat === 'json';
+    const controlsDisabled = !bounds || !state.items.length || state.exportState.isExporting;
     const isPdf = state.exportFormat === 'pdf';
     const isZip = state.exportFormat === 'zip';
     const imageCount = state.items.length;
 
-    refs.exportCurrentSize.textContent = bounds ? `${currentWidth} x ${currentHeight}px` : 'No images';
-    refs.exportOutputSize.textContent = bounds
+    refs.exportOutputSize.textContent = isBoard
+      ? 'Editable, reopen it in Moodie'
+      : bounds
       ? isZip
         ? `${imageCount} image${imageCount === 1 ? '' : 's'}`
         : isPdf
           ? `${currentWidth} x ${currentHeight}px`
           : `${output.width} x ${output.height}px PNG`
       : 'No export available';
-    if (refs.exportOutputLabel) refs.exportOutputLabel.textContent = isZip ? 'Images' : isPdf ? 'Output PDF' : 'Output PNG';
+    if (refs.exportOutputLabel) refs.exportOutputLabel.textContent = isBoard ? 'File' : isZip ? 'Images' : 'Size';
     if (refs.exportSizeRow) refs.exportSizeRow.hidden = false;
-    if (refs.exportEdgeRow) refs.exportEdgeRow.hidden = isPdf || isZip;
-    if (refs.exportBackgroundRow) refs.exportBackgroundRow.hidden = isZip;
+    if (refs.exportEdgeRow) refs.exportEdgeRow.hidden = isPdf || isZip || isBoard;
+    if (refs.exportBackgroundRow) refs.exportBackgroundRow.hidden = isZip || isBoard;
     if (refs.exportPdfOptions) {
       refs.exportPdfOptions.hidden = !isPdf;
       refs.exportPdfOptions.querySelectorAll('[data-export-corners]').forEach((button) => {
@@ -3171,8 +3182,7 @@ function createMoodboardGrid(container, initialOptions = {}) {
         button.setAttribute('aria-pressed', String(selected));
       });
     }
-    if (refs.exportPanelTitle) refs.exportPanelTitle.textContent = isZip ? 'Image ZIP' : isPdf ? 'PDF output' : 'PNG output';
-    if (refs.exportConfirm) refs.exportConfirm.textContent = isZip ? 'Export ZIP' : isPdf ? 'Export PDF' : 'Export PNG';
+    if (refs.exportConfirm) refs.exportConfirm.textContent = isBoard ? 'Save board' : isZip ? 'Export images' : isPdf ? 'Export PDF' : 'Export PNG';
     refs.exportPreviewFrame.dataset.transparent = String(!state.exportIncludeBackground);
 
     refs.exportFormatOptions?.querySelectorAll('[data-export-format]').forEach((button) => {
@@ -3197,7 +3207,7 @@ function createMoodboardGrid(container, initialOptions = {}) {
       button.disabled = controlsDisabled;
     }
 
-    refs.exportConfirm.disabled = controlsDisabled;
+    refs.exportConfirm.disabled = isBoard ? state.exportState.isExporting : controlsDisabled;
     renderExportPreview();
   }
 
@@ -3445,7 +3455,7 @@ function createMoodboardGrid(container, initialOptions = {}) {
     if (refs.exportPng) {
       refs.exportPng.setAttribute('aria-expanded', String(state.isExportPanelOpen));
       refs.exportPng.classList.toggle('board-hud__button--active', state.isExportPanelOpen);
-      refs.exportPng.disabled = state.exportState.isExporting || state.items.length === 0;
+      refs.exportPng.disabled = state.exportState.isExporting || !hasBoardContent();
     }
 
     if (refs.multiSelectToggle) {
@@ -3614,7 +3624,7 @@ function createMoodboardGrid(container, initialOptions = {}) {
         tileViewportFrame
           ? {
               left: tileViewportFrame.left + tileViewportFrame.width / 2,
-              top: tileViewportFrame.top + tileViewportFrame.height - 36 * zoom - anchorLogicalSize * zoom / 2,
+              top: tileViewportFrame.top + tileViewportFrame.height - 24 * zoom * 1.1 - 14 - anchorSize / 2,
             }
           : getViewportFrameRect(
               {
@@ -3640,122 +3650,67 @@ function createMoodboardGrid(container, initialOptions = {}) {
     }
 
     if (isSingleSelectedTile && selectedItem && tileViewportFrame) {
-      const safeAreaInsets = getSafeAreaInsets();
-      const topBarGap = 18 * zoom;
-      const bottomBarGap = 10 * zoom;
-      const horizontalInset = 8;
+      // Controls sit inside the image: actions top right, crop zoom along the
+      // bottom, lined up with the resize handle.
       const hasLink = selectedItem.sourceKind === 'web' && selectedItem.sourceUrl;
-      const actionBarWidth = tileViewportFrame.width * 1.1;
-      const cropBarWidth = tileViewportFrame.width * 1.1;
-      const actionBarHeight = 46 * zoom;
-      const cropBarHeight = 58 * zoom;
-      const stackedBarGap = 8 * zoom;
-      const scrollLeft = refs.shell?.scrollLeft ?? 0;
-      const scrollTop = refs.shell?.scrollTop ?? 0;
-      const tileCenterX = tileViewportFrame.left + tileViewportFrame.width / 2;
-      const actionBarLeft = tileCenterX - actionBarWidth / 2;
-      const cropBarLeft = tileCenterX - cropBarWidth / 2;
-      const minTop = scrollTop + safeAreaInsets.top + horizontalInset;
-      const maxCropBarTop = scrollTop + getViewportHeight() - safeAreaInsets.bottom - horizontalInset - cropBarHeight;
-      const preferredCropBarTopBelow = tileViewportFrame.top + tileViewportFrame.height + bottomBarGap;
-      const canPlaceCropBelow = preferredCropBarTopBelow <= maxCropBarTop;
-      const cropBarTop = canPlaceCropBelow
-        ? preferredCropBarTopBelow
-        : Math.max(minTop, tileViewportFrame.top - cropBarHeight - bottomBarGap);
-      const actionBarTop = canPlaceCropBelow
-        ? Math.max(minTop, tileViewportFrame.top - actionBarHeight - topBarGap)
-        : Math.max(minTop, cropBarTop - actionBarHeight - stackedBarGap);
-      const actionBar = document.createElement('div');
-      actionBar.className = 'board-tile-selection-bar board-tile-selection-bar--top';
-      actionBar.style.left = `${actionBarLeft}px`;
-      actionBar.style.top = `${actionBarTop}px`;
-      actionBar.style.width = `${actionBarWidth}px`;
-      actionBar.style.padding = `${10 * zoom}px ${12 * zoom}px`;
-      actionBar.style.gap = `${10 * zoom}px`;
-      actionBar.style.borderRadius = `${14 * zoom}px`;
-      actionBar.style.minHeight = `${46 * zoom}px`;
+      const inset = clamp(8 * zoom, 5, 10);
+      const buttonSize = clamp(26 * zoom, 20, 28);
+      const visibleTop = (refs.shell?.scrollTop ?? 0) + getSafeAreaInsets().top;
+      const tileBottom = tileViewportFrame.top + tileViewportFrame.height;
+      const actions = document.createElement('div');
+      actions.className = 'board-tile-actions';
+      actions.style.left = `${tileViewportFrame.left + tileViewportFrame.width - inset}px`;
+      actions.style.top = `${clamp(visibleTop, tileViewportFrame.top, Math.max(tileViewportFrame.top, tileBottom - buttonSize * 3)) + inset}px`;
+      actions.style.setProperty('--tile-button-size', `${buttonSize}px`);
 
-      const actionGroup = document.createElement('div');
-      actionGroup.className = 'board-tile-selection-bar__actions';
-      actionGroup.style.gap = `${6 * zoom}px`;
+      const addAction = (label, icon, onClick, modifier = '') => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = `board-tile-actions__button${modifier}`;
+        button.title = label;
+        button.setAttribute('aria-label', label);
+        button.innerHTML = uiIcon(icon);
+        button.addEventListener('click', onClick);
+        actions.appendChild(button);
+      };
 
       if (state.isMobileMode) {
-        const selectButton = document.createElement('button');
-        selectButton.type = 'button';
-        selectButton.className = 'board-selection-toolbar__button board-tile-selection-bar__button';
-        selectButton.textContent = 'Select';
-        selectButton.style.minHeight = `${34 * zoom}px`;
-        selectButton.style.paddingInline = `${8 * zoom}px`;
-        selectButton.style.fontSize = `${0.65 * zoom}rem`;
-        selectButton.addEventListener('click', () => {
+        addAction('Select', 'select', () => {
           state.isMultiSelectMode = true;
           renderHud();
           renderBoard();
         });
-        actionGroup.appendChild(selectButton);
       }
 
       if (hasLink) {
-        const linkButton = document.createElement('button');
-        linkButton.type = 'button';
-        linkButton.className = 'board-selection-toolbar__button board-selection-toolbar__button--primary board-tile-selection-bar__button';
-        linkButton.textContent = 'Open Link';
-        linkButton.style.minHeight = `${34 * zoom}px`;
-        linkButton.style.paddingInline = `${8 * zoom}px`;
-        linkButton.style.fontSize = `${0.65 * zoom}rem`;
-        linkButton.addEventListener('click', () => {
-          openItemSource(selectedItem);
-        });
-        actionGroup.appendChild(linkButton);
+        addAction('Open link', 'link', () => openItemSource(selectedItem));
       }
 
-      const deleteButton = document.createElement('button');
-      deleteButton.type = 'button';
-      deleteButton.className = 'board-selection-toolbar__button board-selection-toolbar__button--danger board-tile-selection-bar__button';
-      deleteButton.textContent = 'Delete';
-      deleteButton.style.minHeight = `${34 * zoom}px`;
-      deleteButton.style.paddingInline = `${8 * zoom}px`;
-      deleteButton.style.fontSize = `${0.65 * zoom}rem`;
-      deleteButton.addEventListener('click', () => {
-        deleteSelection(selectedItem.id);
-      });
-      actionGroup.appendChild(deleteButton);
-      actionBar.appendChild(actionGroup);
-      refs.cropAnchorLayer.appendChild(actionBar);
+      addAction('Delete', 'trash', () => deleteSelection(selectedItem.id), ' board-tile-actions__button--danger');
+      refs.cropAnchorLayer.appendChild(actions);
 
-      const cropBar = document.createElement('div');
-      cropBar.className = 'board-tile-selection-bar board-tile-selection-bar--bottom';
-      cropBar.style.left = `${cropBarLeft}px`;
-      cropBar.style.top = `${cropBarTop}px`;
-      cropBar.style.width = `${cropBarWidth}px`;
-      cropBar.style.padding = `${10 * zoom}px ${12 * zoom}px`;
-      cropBar.style.gap = `${10 * zoom}px`;
-      cropBar.style.borderRadius = `${14 * zoom}px`;
-      cropBar.style.minHeight = `${58 * zoom}px`;
-
-      const cropMeta = document.createElement('div');
-      cropMeta.className = 'board-tile-selection-bar__meta';
-      cropMeta.style.gap = `${12 * zoom}px`;
-
-      const cropLabel = document.createElement('span');
-      cropLabel.className = 'board-tile-selection-bar__label';
-      cropLabel.textContent = 'Crop zoom';
-      cropLabel.style.fontSize = `${0.76 * zoom}rem`;
+      // The handle is 28px, 10px in, and scales with the lifted tile.
+      const tileScale = zoom * 1.1;
+      const zoomControl = document.createElement('div');
+      zoomControl.className = 'board-tile-zoom';
+      zoomControl.style.left = `${tileViewportFrame.left + 10 * tileScale}px`;
+      zoomControl.style.width = `${Math.max(24, tileViewportFrame.width - 56 * tileScale)}px`;
+      zoomControl.style.top = `${tileBottom - 24 * tileScale}px`;
 
       const cropValue = document.createElement('span');
-      cropValue.className = 'board-tile-selection-bar__value';
+      cropValue.className = 'board-tile-zoom__value';
+      // Top left of the image, clear of the crop dot.
+      cropValue.style.top = `${inset + 24 * tileScale + 8 - tileViewportFrame.height}px`;
       cropValue.textContent = formatCropZoomLabel(getItemCrop(selectedItem).zoom);
-      cropValue.style.fontSize = `${0.76 * zoom}rem`;
-
-      cropMeta.append(cropLabel, cropValue);
 
       const cropSlider = document.createElement('input');
       cropSlider.type = 'range';
-      cropSlider.className = 'board-selection-toolbar__slider board-tile-selection-bar__slider';
+      cropSlider.className = 'board-tile-zoom__slider';
       cropSlider.min = String(CROP_ZOOM_MIN);
       cropSlider.max = String(CROP_ZOOM_MAX);
       cropSlider.step = String(CROP_ZOOM_STEP);
       cropSlider.value = String(getItemCrop(selectedItem).zoom);
+      cropSlider.title = 'Crop zoom';
       cropSlider.setAttribute('aria-label', 'Crop zoom');
       cropSlider.addEventListener('input', (event) => {
         const nextZoom = Number(event.currentTarget.value);
@@ -3766,8 +3721,8 @@ function createMoodboardGrid(container, initialOptions = {}) {
         setItemCropZoom(selectedItem.id, Number(event.currentTarget.value), { save: true });
       });
 
-      cropBar.append(cropMeta, cropSlider);
-      refs.cropAnchorLayer.appendChild(cropBar);
+      zoomControl.append(cropSlider, cropValue);
+      refs.cropAnchorLayer.appendChild(zoomControl);
     }
 
     if (state.resizeSession?.overlay) {
@@ -5322,8 +5277,12 @@ function createMoodboardGrid(container, initialOptions = {}) {
     renderHud();
   }
 
+  function hasBoardContent() {
+    return state.items.length > 0 || state.annotations.length > 0;
+  }
+
   function toggleExportPanel() {
-    if (!state.items.length || state.exportState.isExporting) {
+    if (!hasBoardContent() || state.exportState.isExporting) {
       return;
     }
 
@@ -6713,15 +6672,10 @@ function createMoodboardGrid(container, initialOptions = {}) {
             </div>
           </div>
           <div class="board-hud__actions" data-role="hud-actions">
-            <button type="button" class="board-hud__button board-hud__button--primary" data-role="import-images">Import</button>
-            <input type="file" data-role="import-input" accept="image/*" multiple hidden />
-            <button
-              type="button"
-              class="board-hud__button"
-              data-role="text-tool"
-              aria-pressed="false"
-              title="Text tool (T)"
-            >Text</button>
+            <button type="button" class="board-hud__button" data-role="new-project" data-label="New project" aria-label="New project">${uiIcon('new')}</button>
+            <button type="button" class="board-hud__button" data-role="import-images" data-label="Open / import" aria-label="Open / import">${uiIcon('open')}</button>
+            <input type="file" data-role="import-input" accept="image/*,application/json,.json" multiple hidden />
+            <button type="button" class="board-hud__button" data-role="text-tool" data-label="Text (T)" aria-label="Text (T)" aria-pressed="false">${uiIcon('text')}</button>
             <button
               type="button"
               class="board-hud__button"
@@ -6729,23 +6683,8 @@ function createMoodboardGrid(container, initialOptions = {}) {
               aria-pressed="false"
               hidden
             >Multi-select</button>
-            <button type="button" class="board-hud__button" data-role="save-board">Save</button>
-            <button type="button" class="board-hud__button" data-role="open-board">Open</button>
-            <input type="file" data-role="open-input" accept="application/json,.json" hidden />
-            <button
-              type="button"
-              class="board-hud__button"
-              data-role="export-png"
-              aria-haspopup="dialog"
-              aria-expanded="false"
-            >Export</button>
-            <button
-              type="button"
-              class="board-hud__button"
-              data-role="utility-toggle"
-              aria-haspopup="dialog"
-              aria-expanded="false"
-            >Settings</button>
+            <button type="button" class="board-hud__button" data-role="export-png" data-label="Save / export" aria-label="Save / export" aria-haspopup="dialog" aria-expanded="false">${uiIcon('save')}</button>
+            <button type="button" class="board-hud__button" data-role="utility-toggle" data-label="Settings" aria-label="Settings" aria-haspopup="dialog" aria-expanded="false">${uiIcon('settings')}</button>
           </div>
           </div>
         </div>
@@ -6764,17 +6703,10 @@ function createMoodboardGrid(container, initialOptions = {}) {
         </div>
         <div class="board-utility-panel" data-role="utility-panel" hidden>
           <div class="board-panel__header">
-            <div>
-              <p class="board-panel__eyebrow">Board tools</p>
-              <p class="board-panel__title">Layout and guidance</p>
-            </div>
-            <button type="button" class="board-panel__dismiss" data-role="utility-close">Done</button>
-          </div>
-          <div class="board-utility-panel__tabs">
-            <button type="button" class="board-utility-panel__tab" data-role="utility-tab-layout" aria-pressed="true">Layout</button>
+            <p class="board-panel__title">Settings</p>
+            <button type="button" class="board-panel__dismiss" data-role="utility-close" aria-label="Close settings">${uiIcon('close')}</button>
           </div>
           <div class="board-utility-panel__section" data-role="utility-layout-section">
-            <p class="board-utility-panel__copy">Adjust the board rhythm and export backdrop while keeping the snapping behaviour unchanged.</p>
             ${LAYOUT_CONTROL_CONFIG.map(
               ({ role, label, ariaLabel }) => `
                 <div class="board-layout-panel__row">
@@ -6821,37 +6753,25 @@ function createMoodboardGrid(container, initialOptions = {}) {
                 >Reset</button>
               </div>
             </div>
-            <div class="board-utility-panel__danger">
-              <div>
-                <p class="board-utility-panel__danger-title">Start new project</p>
-                <p class="board-utility-panel__danger-copy">Clear the current board and restore the default layout settings.</p>
-              </div>
-              <button type="button" class="board-hud__button board-hud__button--danger" data-role="new-project">Start New Project</button>
-            </div>
           </div>
         </div>
         <div class="board-export-panel" data-role="export-panel" hidden>
           <div class="board-panel__header">
-            <div>
-              <p class="board-panel__eyebrow">Export</p>
-              <p class="board-panel__title" data-role="export-panel-title">PNG output</p>
-            </div>
+            <p class="board-panel__title">Save / export</p>
+            <button type="button" class="board-panel__dismiss" data-role="export-cancel" aria-label="Close save and export">${uiIcon('close')}</button>
           </div>
           <div class="board-export-panel__preview" data-role="export-preview-frame" data-transparent="false" data-empty="true" data-loading="false">
             <canvas class="board-export-panel__preview-canvas" data-role="export-preview-canvas" hidden></canvas>
             <span class="board-export-panel__preview-message" data-role="export-preview-message">No images to preview.</span>
           </div>
           <div class="board-export-panel__meta">
-            <span class="board-export-panel__label">File type</span>
+            <span class="board-export-panel__label">Format</span>
             <div class="board-export-panel__sizes" data-role="export-format-options">
-              <button type="button" class="board-export-panel__size-button board-export-panel__size-button--active" data-export-format="png" aria-pressed="true">PNG</button>
-              <button type="button" class="board-export-panel__size-button" data-export-format="pdf" aria-pressed="false">PDF</button>
-              <button type="button" class="board-export-panel__size-button" data-export-format="zip" aria-pressed="false">Images (ZIP)</button>
+              <button type="button" class="board-export-panel__size-button" data-export-format="json">Board</button>
+              <button type="button" class="board-export-panel__size-button" data-export-format="png">PNG</button>
+              <button type="button" class="board-export-panel__size-button" data-export-format="pdf">PDF</button>
+              <button type="button" class="board-export-panel__size-button" data-export-format="zip">Images</button>
             </div>
-          </div>
-          <div class="board-export-panel__meta">
-            <span class="board-export-panel__label">Current cluster</span>
-            <span class="board-export-panel__value" data-role="export-current-size"></span>
           </div>
           <div class="board-export-panel__meta" data-role="export-background-row">
             <span class="board-export-panel__label">Background</span>
@@ -6896,7 +6816,6 @@ function createMoodboardGrid(container, initialOptions = {}) {
             <span class="board-export-panel__value" data-role="export-output-size"></span>
           </div>
           <div class="board-export-panel__actions">
-            <button type="button" class="board-export-panel__action" data-role="export-cancel">Cancel</button>
             <button type="button" class="board-export-panel__action board-export-panel__action--primary" data-role="export-confirm">Export PNG</button>
           </div>
         </div>
@@ -6926,9 +6845,6 @@ function createMoodboardGrid(container, initialOptions = {}) {
     refs.importInput = getRoleRef('import-input');
     refs.multiSelectToggle = getRoleRef('multi-select-toggle');
     refs.textTool = getRoleRef('text-tool');
-    refs.saveBoard = getRoleRef('save-board');
-    refs.openBoard = getRoleRef('open-board');
-    refs.openInput = getRoleRef('open-input');
     refs.exportPng = getRoleRef('export-png');
     refs.utilityToggle = getRoleRef('utility-toggle');
     refs.utilityPanel = getRoleRef('utility-panel');
@@ -6942,7 +6858,6 @@ function createMoodboardGrid(container, initialOptions = {}) {
     refs.exportPreviewFrame = getRoleRef('export-preview-frame');
     refs.exportPreviewCanvas = getRoleRef('export-preview-canvas');
     refs.exportPreviewMessage = getRoleRef('export-preview-message');
-    refs.exportCurrentSize = getRoleRef('export-current-size');
     refs.exportBackgroundModes = getRoleRef('export-background-modes');
     refs.exportBackgroundRow = getRoleRef('export-background-row');
     refs.layoutBackgroundColor = getRoleRef('layout-background-color');
@@ -6955,7 +6870,6 @@ function createMoodboardGrid(container, initialOptions = {}) {
     refs.exportPdfOptions = getRoleRef('export-pdf-options');
     refs.exportSizeOptions = getRoleRef('export-size-options');
     refs.exportFormatOptions = getRoleRef('export-format-options');
-    refs.exportPanelTitle = getRoleRef('export-panel-title');
     refs.exportCancel = getRoleRef('export-cancel');
     refs.exportConfirm = getRoleRef('export-confirm');
     refs.layoutControls = Object.fromEntries(
@@ -7014,7 +6928,16 @@ function createMoodboardGrid(container, initialOptions = {}) {
     addManagedEventListener(refs.importInput, 'change', async (event) => {
       setActiveWidget();
       const input = event.currentTarget;
-      const files = Array.from(input.files || []).filter((file) => file.type.startsWith('image/'));
+      const picked = Array.from(input.files || []);
+      const boardFile = picked.find((file) => file.type === 'application/json' || /\.json$/i.test(file.name));
+
+      if (boardFile) {
+        await loadBoardFromFile(boardFile);
+        input.value = '';
+        return;
+      }
+
+      const files = picked.filter((file) => file.type.startsWith('image/'));
 
       if (!files.length) {
         input.value = '';
@@ -7028,26 +6951,9 @@ function createMoodboardGrid(container, initialOptions = {}) {
       setActiveWidget();
       toggleTextTool();
     });
-    addManagedEventListener(refs.saveBoard, 'click', () => {
-      setActiveWidget();
-      saveBoardToFile();
-    });
-    addManagedEventListener(refs.openBoard, 'click', () => {
-      setActiveWidget();
-      openBoardPicker();
-    });
-    addManagedEventListener(refs.openInput, 'change', async (event) => {
-      const input = event.currentTarget;
-      const file = input.files?.[0] ?? null;
-      await loadBoardFromFile(file);
-      input.value = '';
-    });
     addManagedEventListener(refs.exportPng, 'click', toggleExportPanel);
     addManagedEventListener(refs.utilityToggle, 'click', toggleUtilityPanel);
     addManagedEventListener(refs.utilityClose, 'click', closeFloatingPanels);
-    addManagedEventListener(refs.utilityTabLayout, 'click', () => {
-      openUtilityTab('layout');
-    });
     for (const { key } of LAYOUT_CONTROL_CONFIG) {
       const control = refs.layoutControls[key];
 
@@ -7106,7 +7012,9 @@ function createMoodboardGrid(container, initialOptions = {}) {
       const format = state.exportFormat;
       setFloatingPanels(false, false);
       renderHud();
-      if (format === 'pdf') {
+      if (format === 'json') {
+        await saveBoardToFile();
+      } else if (format === 'pdf') {
         await exportClusterAsPdf(exportSettings);
       } else if (format === 'zip') {
         await exportImagesAsZip();
